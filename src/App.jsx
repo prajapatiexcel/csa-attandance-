@@ -1530,10 +1530,6 @@ function Trainees({ rows, todayAttendance, query, setQuery, onRefresh, onAdd, on
         }
       />
       <div className="panel table-panel">
-        <div className="print-only-header">
-          <h2>NSTI · CSA Attendance Register (Session 2026–27)</h2>
-          <p>Printed on {todayLabel} · {filteredPerf.length} trainees</p>
-        </div>
         <div className="panel-heading perf-head">
           <div><span className="eyebrow">ACTIVE SESSION</span><h3>{list.length} trainees shown ({rows.length} total)</h3></div>
           <div className="roster-controls">
