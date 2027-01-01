@@ -718,7 +718,7 @@ export default function App() {
               onRefresh={loadRoster}
             />
           )}
-          {page === 'profile' && <Profile name={name} profile={profile} email={session?.user?.email || ''} signOut={signOut} />}
+          {page === 'profile' && <Profile name={name} profile={profile} email={session?.user?.email || ''} signOut={signOut} onNotice={toast} />}
         </div>
       </main>
 
@@ -1857,7 +1857,69 @@ function RecoveryModal({ onDone, onClose }) {
   );
 }
 
-function Profile({ name, profile, email, signOut }) {
+const DEFAULT_LOGIN_EMAIL = 'lp573198@gmail.com';
+
+function LoginCredentialsForm({ currentEmail, onNotice }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!supabase) return;
+    setErr('');
+    setInfo('');
+    const form = new FormData(e.currentTarget);
+    const nextEmail = String(form.get('email') || '').trim().toLowerCase();
+    const nextPassword = String(form.get('password') || '');
+    const confirmPassword = String(form.get('confirmPassword') || '');
+
+    const updates = {};
+    if (nextEmail && nextEmail !== currentEmail.toLowerCase()) updates.email = nextEmail;
+    if (nextPassword) {
+      if (nextPassword.length < 8) return setErr('Password must be at least 8 characters.');
+      if (nextPassword !== confirmPassword) return setErr('Passwords do not match.');
+      updates.password = nextPassword;
+    }
+    if (!Object.keys(updates).length) return setErr('Nothing to update.');
+
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser(updates);
+    setBusy(false);
+    if (error) return setErr(error.message);
+
+    e.currentTarget.reset?.();
+    const message = updates.email
+      ? `Confirmation link sent to ${updates.email}. Click it to finish changing your login email.`
+      : 'Password updated successfully';
+    setInfo(message);
+    onNotice?.(updates.email ? 'Check your email to confirm the new login' : 'Password updated successfully');
+  }
+
+  return (
+    <div className="panel profile-panel">
+      <div className="panel-heading">
+        <div><span className="eyebrow">LOGIN CREDENTIALS</span><h3>Change login ID &amp; password</h3></div>
+        <span className="read-only-tag"><Lock size={15} /> Secure</span>
+      </div>
+      <form className="auth-form" onSubmit={submit}>
+        {err && <div className="inline-notice" role="alert">{err}</div>}
+        {info && <div className="inline-notice" role="status">{info}</div>}
+        <label>
+          Login email (ID)
+          <input name="email" type="email" defaultValue={DEFAULT_LOGIN_EMAIL} required autoComplete="email" />
+        </label>
+        <label>New password (leave blank to keep current)<PasswordInput minLength="8" placeholder="At least 8 characters" autoComplete="new-password" /></label>
+        <label>Confirm new password<PasswordInput name="confirmPassword" minLength="8" placeholder="Repeat new password" autoComplete="new-password" /></label>
+        <button className="btn btn-primary btn-wide" type="submit" disabled={busy}>
+          {busy ? 'Saving…' : 'Save login details'} <ArrowRight size={16} />
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Profile({ name, profile, email, signOut, onNotice }) {
   const fields = [
     ['Full name', profile?.full_name || name],
     ['Role', profile?.role === 'admin' ? 'Administrator' : 'Attendant'],
@@ -1885,6 +1947,7 @@ function Profile({ name, profile, email, signOut }) {
           {fields.map(([a, b]) => <div key={a}><small>{a}</small><b>{b}</b></div>)}
         </div>
       </div>
+      <LoginCredentialsForm currentEmail={email} onNotice={onNotice} />
       <button className="btn btn-outline signout-btn" onClick={signOut}>
         <LogOut size={16} /> Log out of this account
       </button>
